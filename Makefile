@@ -28,7 +28,7 @@ profile-sample:
 
 validate-sample:
 	uv run python -m urban_mobility.validate --year $(YEAR) --month $(MONTH) \
-		--service $(SERVICE)
+		--service $(SERVICE) --mode sample
 
 load-duckdb:
 	uv run python -m urban_mobility.load_duckdb --year $(YEAR) --month $(MONTH) \
