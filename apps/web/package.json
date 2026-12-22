@@ -20,6 +20,11 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc -b && vite build"
   },
+  "overrides": {
+    "@storybook/react-vite": {
+      "@joshwooding/vite-plugin-react-docgen-typescript": "0.9.1"
+    }
+  },
   "dependencies": {
     "@vitejs/plugin-react": "^6.0.2",
     "react": "^19.2.3",
