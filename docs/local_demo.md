@@ -42,7 +42,7 @@ Expected outputs:
 
 ```powershell
 uv run python -m urban_mobility.ingest inspect --year 2026 --month 1 --service yellow --mode sample --sample-rows 1000
-uv run python -m urban_mobility.validate --year 2026 --month 1 --service yellow
+uv run python -m urban_mobility.validate --year 2026 --month 1 --service yellow --mode sample
 uv run python -m urban_mobility.load_duckdb --year 2026 --month 1 --service yellow
 uv run dbt parse --project-dir dbt --profiles-dir dbt
 uv run dbt run --project-dir dbt --profiles-dir dbt

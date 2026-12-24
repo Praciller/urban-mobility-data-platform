@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from urban_mobility.config import get_data_dir, get_duckdb_path
-from urban_mobility.download import DEFAULT_SAMPLE_ROWS, validate_trip_request
+from urban_mobility.download import DEFAULT_SAMPLE_ROWS, trip_data_path, validate_trip_request
 from urban_mobility.observability import (
     RUN_ID_ENV,
     emit_event,
@@ -73,6 +73,9 @@ def run_demo(
             "--service",
             service,
         ]
+        sample_path = trip_data_path(
+            resolved_data_dir, year, month, service, sample=True, sample_rows=sample_rows
+        )
         steps = [
             (
                 "fixture",
@@ -100,7 +103,16 @@ def run_demo(
             ),
             (
                 "validate",
-                [sys.executable, "-m", "urban_mobility.validate", *shared_args, "--mode", "sample"],
+                [
+                    sys.executable,
+                    "-m",
+                    "urban_mobility.validate",
+                    *shared_args,
+                    "--mode",
+                    "sample",
+                    "--input-path",
+                    str(sample_path),
+                ],
             ),
             ("load_duckdb", [sys.executable, "-m", "urban_mobility.load_duckdb", *shared_args]),
             ("dbt_parse", _dbt_command(dbt_executable, repository_root, "parse")),
