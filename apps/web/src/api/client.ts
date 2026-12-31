@@ -114,25 +114,30 @@ export function fetchRevenueMetrics(
 }
 
 export function fetchZones(
-  { limit }: DashboardFilters,
+  filters: DashboardFilters,
   signal?: AbortSignal,
 ): Promise<ZonesResponse> {
   return requestPageOrEmpty<ZonesResponse>(
     "/zones",
-    { limit, sort_by: "pickup_trip_count", sort_order: "desc" },
-    limit,
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_trip_count",
+      sort_order: "desc",
+    },
+    filters.limit,
     signal,
   );
 }
 
 export function fetchTopRoutes(
-  { limit }: DashboardFilters,
+  filters: DashboardFilters,
   signal?: AbortSignal,
 ): Promise<RoutesResponse> {
   return requestPageOrEmpty<RoutesResponse>(
     "/routes/top",
-    { limit, sort_by: "trip_count", sort_order: "desc" },
-    limit,
+    { limit: filters.limit, ...dateQuery(filters), sort_by: "trip_count", sort_order: "desc" },
+    filters.limit,
     signal,
   );
 }

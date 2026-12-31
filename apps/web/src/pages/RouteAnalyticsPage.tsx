@@ -16,7 +16,7 @@ export function RouteAnalyticsPage({
     <div className="page-stack">
       <section className="page-heading">
         <h2>Route Analytics</h2>
-        <p>Highest-volume origin and destination pairs from the local route mart.</p>
+        <p>Highest-volume origin and destination pairs for the selected dates.</p>
       </section>
       <ResourceView errorTitle="Route metrics unavailable" onRetry={onRetry} resource={data.routes}>
         {(page) => (
