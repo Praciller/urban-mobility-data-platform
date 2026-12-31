@@ -43,6 +43,13 @@ Dashboard fetches are centralized in `apps/web/src/api/client.ts` and target:
 List endpoint `404` responses are converted to empty page states so a clean dataset with no
 anomalies remains reviewable. The quality summary is optional until the first demo run.
 
+Each page requests only the endpoints it shows, plus `/health` and `/metadata` once for the shell
+(`apps/web/src/api/pages.ts`). A failed request replaces only its own panel with an error and a
+Retry action. The full-page API-unavailable state appears only when every request fails.
+
+`Pickup volume by hour` totals `/metrics/hourly-demand` rows by hour of day across the selected
+dates, so it always has 24 values when the selection has any demand.
+
 ## Verification
 
 ```powershell

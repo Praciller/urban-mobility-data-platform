@@ -586,6 +586,13 @@ code {
   color: var(--color-text-subtle);
 }
 
+.panel-error {
+  justify-items: start;
+  border-style: solid;
+  border-color: var(--color-danger);
+  background: var(--color-danger-surface);
+}
+
 .state-card {
   display: grid;
   justify-items: start;

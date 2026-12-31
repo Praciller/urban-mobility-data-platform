@@ -220,19 +220,12 @@ export async function fetchHourlyTotals(
   return totals;
 }
 
-export async function fetchQualitySummary(
-  signal?: AbortSignal,
-): Promise<{ data: QualitySummary | null; error: string | null }> {
+/** Returns null before the first validation run, when the API has no summary yet. */
+export async function fetchQualitySummary(signal?: AbortSignal): Promise<QualitySummary | null> {
   try {
-    const data = await requestJson<QualitySummary>("/quality/summary", {}, signal);
-    return { data, error: null };
+    return await requestJson<QualitySummary>("/quality/summary", {}, signal);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return { data: null, error: null };
-    }
-    if (error instanceof ApiError && error.status === 503) {
-      return { data: null, error: error.message };
-    }
+    if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
 }

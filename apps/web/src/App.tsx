@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 
 import { dailyMetricsCsvUrl, getApiBaseUrl } from "./api/client";
-import { loadPage, loadShell } from "./api/pages";
+import { loadPage, loadShell, totalFailure } from "./api/pages";
 import { AppShell } from "./components/AppShell";
 import { ErrorState, LoadingState } from "./components/StateBlocks";
 import { defaultFilters } from "./lib/filters";
@@ -50,10 +50,15 @@ export function App() {
   );
   const shell = useLoader(loadShell, reloadToken);
   const page = useLoader(loadActivePage, reloadToken);
-  const error = shell.error ?? page.error;
+  const isLoading = shell.isLoading || page.isLoading;
+  const failure = shell.value && page.value ? totalFailure(shell.value, page.value) : null;
 
   function updateFilters(nextFilters: Partial<DashboardFilters>): void {
     setFilters((current) => ({ ...current, ...nextFilters }));
+  }
+
+  function reload(): void {
+    setReloadToken((current) => current + 1);
   }
 
   function renderPage() {
@@ -64,19 +69,26 @@ export function App() {
 
     switch (loaded.page) {
       case "demand":
-        return <DemandTrendsPage data={loaded.data} />;
+        return <DemandTrendsPage data={loaded.data} onRetry={reload} />;
       case "zones":
-        return <ZoneAnalyticsPage data={loaded.data} />;
+        return <ZoneAnalyticsPage data={loaded.data} onRetry={reload} />;
       case "routes":
-        return <RouteAnalyticsPage data={loaded.data} />;
+        return <RouteAnalyticsPage data={loaded.data} onRetry={reload} />;
       case "revenue":
-        return <RevenueAnalyticsPage data={loaded.data} />;
+        return <RevenueAnalyticsPage data={loaded.data} onRetry={reload} />;
       case "anomalies":
-        return <AnomalyExplorerPage data={loaded.data} />;
+        return <AnomalyExplorerPage data={loaded.data} onRetry={reload} />;
       case "quality":
-        return <DataQualityPage data={loaded.data} exportUrl={exportUrl} shell={shell.value} />;
+        return (
+          <DataQualityPage
+            data={loaded.data}
+            onRetry={reload}
+            exportUrl={exportUrl}
+            shell={shell.value}
+          />
+        );
       case "overview":
-        return <OverviewPage data={loaded.data} shell={shell.value} />;
+        return <OverviewPage data={loaded.data} onRetry={reload} shell={shell.value} />;
     }
   }
 
@@ -85,19 +97,18 @@ export function App() {
       activePage={activePage}
       exportUrl={exportUrl}
       filters={filters}
-      health={shell.value?.health}
-      isLoading={shell.isLoading || page.isLoading}
-      metadata={shell.value?.metadata}
+      health={shell.value?.health.ok ? shell.value.health.value : undefined}
+      healthFailed={shell.value?.health.ok === false}
+      isLoading={isLoading}
+      metadata={shell.value?.metadata.ok ? shell.value.metadata.value : undefined}
       onFilterChange={updateFilters}
       onPageChange={setActivePage}
-      onReload={() => setReloadToken((current) => current + 1)}
+      onReload={reload}
     >
-      {error ? (
-        <ErrorState
-          hosted={hosted}
-          message={error}
-          onRetry={() => setReloadToken((current) => current + 1)}
-        />
+      {failure && isLoading ? (
+        <LoadingState hosted={hosted} />
+      ) : failure ? (
+        <ErrorState hosted={hosted} message={failure} onRetry={reload} />
       ) : (
         <Suspense fallback={<LoadingState hosted={hosted} />}>{renderPage()}</Suspense>
       )}

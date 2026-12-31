@@ -151,7 +151,7 @@ describe("Urban mobility dashboard", () => {
 
     expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Anomaly Explorer" }));
-    expect(screen.getByText("No anomalies available")).toBeInTheDocument();
+    expect(await screen.findByText("No anomalies available")).toBeInTheDocument();
   });
 
   test("renders a filtered empty state when overview metrics have no rows", async () => {
@@ -211,7 +211,7 @@ describe("Urban mobility dashboard", () => {
       await screen.findByRole("button", { name: "Data Quality / Pipeline Status" }),
     );
 
-    expect(screen.getByText("Rejected rows")).toBeInTheDocument();
+    expect(await screen.findByText("Rejected rows")).toBeInTheDocument();
     expect(screen.getByText("negative_fare_amount")).toBeInTheDocument();
     expect(screen.getByText("validation_2026_01.json")).toBeInTheDocument();
     expect(screen.getByText("Freshness Jan 03, 2026, 10:00 AM UTC")).toBeInTheDocument();
@@ -287,5 +287,69 @@ describe("Urban mobility dashboard", () => {
     await userEvent.click(screen.getByRole("button", { name: page }));
     await screen.findByRole("heading", { name: page });
     expect(requestedPaths().sort()).toEqual(endpoints);
+  });
+
+  test.each([
+    ["Overview", "/health", "DuckDB status unavailable", "Pickup volume by hour"],
+    ["Overview", "/metadata", null, "Pickup volume by hour"],
+    ["Overview", "/metrics/overview", "Overview metrics unavailable", "Pickup volume by hour"],
+    ["Overview", "/metrics/daily", "Daily trend unavailable", "$98.50"],
+    ["Overview", "/metrics/hourly-demand", "Hourly demand unavailable", "$98.50"],
+    ["Overview", "/routes/top", null, "$98.50"],
+    ["Zone Analytics", "/zones/1/summary", "Zone summary unavailable", "1 / Alpha"],
+    ["Zone Analytics", "/zones", "Zone metrics unavailable", "DuckDB connected"],
+    ["Route Analytics", "/routes/top", "Route metrics unavailable", "DuckDB connected"],
+    ["Revenue Analytics", "/metrics/revenue", "Revenue metrics unavailable", "DuckDB connected"],
+    ["Anomaly Explorer", "/anomalies", "Anomalies unavailable", "DuckDB connected"],
+    [
+      "Data Quality / Pipeline Status",
+      "/metadata",
+      "Dataset metadata unavailable",
+      "negative_fare_amount",
+    ],
+    ["Data Quality / Pipeline Status", "/health", "Mart status unavailable", "fct_trips"],
+  ])("keeps %s usable when %s fails", async (page, endpoint, notice, stillShown) => {
+    const fetchMock = createFetchMock();
+    let failing = true;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        failing && new URL(String(input)).pathname === endpoint
+          ? Response.json({ detail: "Internal server error" }, { status: 500 })
+          : fetchMock(input),
+      ),
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: page }));
+
+    expect(await screen.findByRole("heading", { name: page })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "API unavailable" })).not.toBeInTheDocument();
+    expect(screen.getAllByText(stillShown).length).toBeGreaterThan(0);
+    if (!notice) return;
+    expect(screen.getByText(notice)).toBeInTheDocument();
+
+    failing = false;
+    await userEvent.click(screen.getAllByRole("button", { name: /^(Retry|Refresh)/ }).at(-1)!);
+    await waitFor(() => expect(screen.queryByText(notice)).not.toBeInTheDocument());
+  });
+
+  test("keeps the daily table when only the demand chart request fails", async () => {
+    const fetchMock = createFetchMock();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/metrics/daily?") && String(input).includes("limit=500")
+          ? Response.json({ detail: "Internal server error" }, { status: 500 })
+          : fetchMock(input),
+      ),
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Demand Trends" }));
+
+    const rows = (await screen.findByRole("heading", { name: "Daily metric rows" })).closest(
+      "section",
+    )!;
+    expect(within(rows).getByText("$83.50")).toBeInTheDocument();
+    expect(screen.getAllByText("Daily trend unavailable")).toHaveLength(2);
   });
 });

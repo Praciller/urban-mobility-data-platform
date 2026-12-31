@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 
-import { EmptyState, ErrorState, LoadingState } from "./StateBlocks";
+import { EmptyState, ErrorState, LoadingState, PanelError } from "./StateBlocks";
 
 const meta = {
   parameters: { layout: "centered" },
@@ -28,6 +28,15 @@ export const Empty: Story = {
 export const ErrorWithRetry: ErrorStory = {
   args: { onRetry: fn(), message: "The local API returned HTTP 503." },
   render: (args) => <ErrorState {...args} />,
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
+
+export const PanelErrorWithRetry: ErrorStory = {
+  args: { onRetry: fn(), message: "The local API returned HTTP 503." },
+  render: (args) => <PanelError {...args} title="Daily trend unavailable" />,
   play: async ({ args, canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: "Retry" }));
     await expect(args.onRetry).toHaveBeenCalledOnce();

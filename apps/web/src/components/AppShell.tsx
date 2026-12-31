@@ -11,6 +11,7 @@ interface AppShellProps {
   exportUrl: string;
   filters: DashboardFilters;
   health?: HealthResponse;
+  healthFailed?: boolean;
   metadata?: MetadataResponse;
   isLoading: boolean;
   onFilterChange: (filters: Partial<DashboardFilters>) => void;
@@ -24,6 +25,7 @@ export function AppShell({
   exportUrl,
   filters,
   health,
+  healthFailed = false,
   metadata,
   isLoading,
   onFilterChange,
@@ -91,7 +93,11 @@ export function AppShell({
               className={health?.duckdb_available ? "status-pill status-pill--ok" : "status-pill"}
               role="status"
             >
-              {health?.duckdb_available ? "DuckDB connected" : "DuckDB status pending"}
+              {health?.duckdb_available
+                ? "DuckDB connected"
+                : healthFailed
+                  ? "DuckDB status unavailable"
+                  : "DuckDB status pending"}
             </span>
             <small>
               {health?.data_freshness
