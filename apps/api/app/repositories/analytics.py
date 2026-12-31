@@ -26,33 +26,6 @@ MART_RELATIONS = (
 KEY_RELATIONS = ("fct_trips", "dim_zone", *MART_RELATIONS)
 
 
-# The zone and route marts have no date column. These repeat their aggregations over a date
-# range; keep them in step with mart_zone_demand.sql and mart_route_metrics.sql.
-ZONE_DEMAND_BY_DATE_SQL = """
-    select
-        pickup_zone_id as zone_id,
-        count(*) as pickup_trip_count,
-        coalesce(sum(passenger_count), 0)::double as passenger_count,
-        sum(total_amount) as total_revenue,
-        avg(trip_distance) as average_trip_distance
-    from fct_trips
-    {where_clause}
-    group by pickup_zone_id
-"""
-ROUTE_METRICS_BY_DATE_SQL = """
-    select
-        pickup_zone_id,
-        dropoff_zone_id,
-        count(*) as trip_count,
-        avg(trip_distance) as average_trip_distance,
-        avg(duration_minutes) as average_duration_minutes,
-        sum(total_amount) as total_revenue
-    from fct_trips
-    {where_clause}
-    group by pickup_zone_id, dropoff_zone_id
-"""
-
-
 @dataclass(frozen=True)
 class HealthSnapshot:
     duckdb_available: bool
@@ -282,8 +255,6 @@ class AnalyticsRepository:
 
     def zones(
         self,
-        start_date: date | None,
-        end_date: date | None,
         limit: int,
         offset: int,
         sort_by: str,
@@ -298,12 +269,8 @@ class AnalyticsRepository:
                 "total_revenue": "total_revenue",
             },
         )
-        relation, demand_sql, parameters = _mart_or_date_range(
-            "mart_zone_demand", ZONE_DEMAND_BY_DATE_SQL, start_date, end_date
-        )
-
         with self._connect() as connection:
-            self._require_relations(connection, ("dim_zone", relation))
+            self._require_relations(connection, ("dim_zone", "mart_zone_demand"))
             total = int(connection.execute("select count(*) from dim_zone").fetchone()[0])
             if total == 0:
                 raise EmptyResultError("No taxi zones are available")
@@ -321,11 +288,11 @@ class AnalyticsRepository:
                     coalesce(demand.total_revenue, 0)::double as total_revenue,
                     demand.average_trip_distance::double as average_trip_distance
                 from dim_zone as zones
-                left join {demand_sql} as demand using (zone_id)
+                left join mart_zone_demand as demand using (zone_id)
                 order by {order_column} {_sort_direction(sort_order)}, zones.zone_id asc
                 limit ? offset ?
                 """,
-                [*parameters, limit, offset],
+                [limit, offset],
             )
         return PageResult(items=items, total=total)
 
@@ -363,8 +330,6 @@ class AnalyticsRepository:
 
     def top_routes(
         self,
-        start_date: date | None,
-        end_date: date | None,
         zone_id: int | None,
         limit: int,
         offset: int,
@@ -380,22 +345,20 @@ class AnalyticsRepository:
                 "average_duration_minutes": "routes.average_duration_minutes",
             },
         )
-        relation, routes_sql, parameters = _mart_or_date_range(
-            "mart_route_metrics", ROUTE_METRICS_BY_DATE_SQL, start_date, end_date
-        )
         conditions: list[str] = []
+        parameters: list[Any] = []
         if zone_id is not None:
             conditions.append("(routes.pickup_zone_id = ? or routes.dropoff_zone_id = ?)")
             parameters.extend((zone_id, zone_id))
         where_clause = _where_clause(conditions)
 
         with self._connect() as connection:
-            self._require_relations(connection, (relation, "dim_zone"))
+            self._require_relations(connection, ("mart_route_metrics", "dim_zone"))
             if zone_id is not None:
                 self._zone(connection, zone_id)
             total = int(
                 connection.execute(
-                    f"select count(*) from {routes_sql} as routes {where_clause}",
+                    f"select count(*) from mart_route_metrics as routes {where_clause}",
                     parameters,
                 ).fetchone()[0]
             )
@@ -413,7 +376,7 @@ class AnalyticsRepository:
                     routes.average_trip_distance::double as average_trip_distance,
                     routes.average_duration_minutes::double as average_duration_minutes,
                     routes.total_revenue::double as total_revenue
-                from {routes_sql} as routes
+                from mart_route_metrics as routes
                 join dim_zone as pickup on pickup.zone_id = routes.pickup_zone_id
                 join dim_zone as dropoff on dropoff.zone_id = routes.dropoff_zone_id
                 {where_clause}
@@ -631,20 +594,6 @@ class AnalyticsRepository:
         if not rows:
             raise EmptyResultError("The query returned no result")
         return rows[0]
-
-
-def _mart_or_date_range(
-    mart: str,
-    date_range_sql: str,
-    start_date: date | None,
-    end_date: date | None,
-) -> tuple[str, str, list[Any]]:
-    """Return the relation to require, the SQL to select from, and its parameters."""
-    conditions, parameters = _date_conditions("pickup_date", start_date, end_date)
-    if not conditions:
-        return mart, mart, []
-    subquery = date_range_sql.format(where_clause=_where_clause(conditions))
-    return "fct_trips", f"({subquery})", parameters
 
 
 def _date_conditions(

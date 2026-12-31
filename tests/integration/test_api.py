@@ -290,64 +290,6 @@ def test_zones_support_limit_and_sorting(api_client: TestClient) -> None:
     assert [item["zone_id"] for item in payload["items"]] == [1, 2]
 
 
-def test_zones_support_date_filters(api_client: TestClient) -> None:
-    response = api_client.get(
-        "/zones",
-        params={
-            "start_date": "2026-01-02",
-            "end_date": "2026-01-02",
-            "sort_by": "pickup_trip_count",
-            "sort_order": "desc",
-        },
-    )
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["total"] == 3
-    assert [(item["zone_id"], item["pickup_trip_count"]) for item in payload["items"]] == [
-        (2, 1),
-        (1, 0),
-        (132, 0),
-    ]
-    assert payload["items"][0]["total_revenue"] == 15.0
-    assert payload["items"][0]["passenger_count"] == 1.0
-    assert payload["items"][0]["average_trip_distance"] == 2.0
-
-
-def test_top_routes_support_date_filters(api_client: TestClient) -> None:
-    dates = {"start_date": "2026-01-01", "end_date": "2026-01-01"}
-    response = api_client.get("/routes/top", params={**dates, "limit": 1})
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["total"] == 2
-    assert [
-        (item["pickup_zone_id"], item["dropoff_zone_id"], item["trip_count"])
-        for item in payload["items"]
-    ] == [(1, 2, 1)]
-
-    by_zone = api_client.get("/routes/top", params={**dates, "zone_id": 132}).json()
-    assert by_zone["total"] == 1
-    assert by_zone["items"][0]["total_revenue"] == 60.0
-
-    empty = api_client.get("/routes/top", params={"start_date": "2027-01-01"})
-    assert empty.status_code == 404
-
-
-@pytest.mark.parametrize("path", ["/zones", "/routes/top"])
-def test_full_date_range_matches_the_unfiltered_mart(api_client: TestClient, path: str) -> None:
-    filtered = api_client.get(path, params={"start_date": "2026-01-01", "end_date": "2026-01-02"})
-
-    assert filtered.json() == api_client.get(path).json()
-
-
-@pytest.mark.parametrize("path", ["/zones", "/routes/top"])
-def test_zone_and_route_dates_must_be_ordered(api_client: TestClient, path: str) -> None:
-    response = api_client.get(path, params={"start_date": "2026-01-02", "end_date": "2026-01-01"})
-
-    assert response.status_code == 422
-
-
 def test_zone_summary_and_unknown_zone(api_client: TestClient) -> None:
     response = api_client.get("/zones/1/summary")
 

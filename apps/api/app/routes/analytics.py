@@ -162,8 +162,6 @@ def revenue_metrics(
 @router.get("/zones", response_model=PaginatedResponse[ZoneMetric], tags=["zones"])
 def zones(
     service: Service,
-    start_date: StartDate = None,
-    end_date: EndDate = None,
     limit: Limit = 100,
     offset: Offset = 0,
     sort_by: Literal[
@@ -174,7 +172,7 @@ def zones(
     ] = "zone_id",
     sort_order: SortOrder = "asc",
 ) -> dict:
-    page = service.zones(start_date, end_date, limit, offset, sort_by, sort_order)
+    page = service.zones(limit, offset, sort_by, sort_order)
     return {"items": page.items, "total": page.total, "limit": limit, "offset": offset}
 
 
@@ -195,8 +193,6 @@ def zone_summary(
 )
 def top_routes(
     service: Service,
-    start_date: StartDate = None,
-    end_date: EndDate = None,
     zone_id: ZoneFilter = None,
     limit: Limit = 100,
     offset: Offset = 0,
@@ -208,15 +204,7 @@ def top_routes(
     ] = "trip_count",
     sort_order: SortOrder = "desc",
 ) -> dict:
-    page = service.top_routes(
-        start_date,
-        end_date,
-        zone_id,
-        limit,
-        offset,
-        sort_by,
-        sort_order,
-    )
+    page = service.top_routes(zone_id, limit, offset, sort_by, sort_order)
     return {"items": page.items, "total": page.total, "limit": limit, "offset": offset}
 
 

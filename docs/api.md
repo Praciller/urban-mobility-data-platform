@@ -36,8 +36,6 @@ OpenAPI:
 ## Filters
 
 Date-aware endpoints accept inclusive `start_date` and `end_date` values in `YYYY-MM-DD` format.
-`GET /zones` and `GET /routes/top` read their marts without dates and aggregate `fct_trips` for a
-date range; `GET /zones` still lists every zone, with zero demand outside the range.
 Relevant endpoints accept `zone_id`. List endpoints accept `limit`, `offset`, `sort_by`, and
 `sort_order`; `limit` is restricted to 1 through 500.
 
