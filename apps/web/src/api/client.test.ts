@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { fetchDailyTrend } from "./client";
+import { hourlyResponse, hourlyRows } from "../test/hourlyFixture";
+import { fetchDailyTrend, fetchHourlyTotals } from "./client";
 import type { DailyMetric } from "./types";
 
 const metric = (index: number): DailyMetric => ({
@@ -48,5 +49,67 @@ describe("daily trend pagination", () => {
       vi.fn(async () => Response.json({}, { status: 404 })),
     );
     await expect(fetchDailyTrend({})).resolves.toEqual([]);
+  });
+});
+
+describe("hourly demand totals", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubHourly(rows: ReturnType<typeof hourlyRows>) {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => hourlyResponse(input, rows));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  test("sums a multi-day selection into exactly 24 hours", async () => {
+    stubHourly(hourlyRows(3));
+
+    const totals = await fetchHourlyTotals({});
+
+    expect(totals.map((row) => row.pickup_hour)).toEqual(Array.from({ length: 24 }, (_, i) => i));
+    // Days contribute 100, 200 and 300 trips, plus the hour number each.
+    expect(totals.map((row) => row.trip_count)).toEqual(
+      Array.from({ length: 24 }, (_, hour) => 600 + 3 * hour),
+    );
+    expect(totals[23]).toEqual({
+      pickup_hour: 23,
+      trip_count: 669,
+      passenger_count: 1269,
+      total_revenue: 129,
+    });
+  });
+
+  test("reads every page of a selection larger than the API page size", async () => {
+    const rows = hourlyRows(30);
+    const fetchMock = stubHourly(rows);
+
+    const totals = await fetchHourlyTotals({ start_date: "2026-01-01", end_date: "2026-01-30" });
+
+    const queries = fetchMock.mock.calls.map(([input]) => new URL(String(input)).searchParams);
+    expect(queries.map((query) => query.get("offset"))).toEqual(["0", "500"]);
+    expect(queries.every((query) => query.get("start_date") === "2026-01-01")).toBe(true);
+    expect(queries.every((query) => query.get("end_date") === "2026-01-30")).toBe(true);
+    expect(totals).toHaveLength(24);
+    expect(totals.reduce((sum, row) => sum + row.trip_count, 0)).toBe(
+      rows.reduce((sum, row) => sum + row.trip_count, 0),
+    );
+  });
+
+  test("shows hours without trips as zero", async () => {
+    stubHourly(hourlyRows(2).filter((row) => row.pickup_hour !== 4));
+
+    const totals = await fetchHourlyTotals({});
+
+    expect(totals).toHaveLength(24);
+    expect(totals[4].trip_count).toBe(0);
+    expect(totals[5].trip_count).toBe(310);
+  });
+
+  test("returns no rows when the selection has no demand", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({}, { status: 404 })),
+    );
+    await expect(fetchHourlyTotals({})).resolves.toEqual([]);
   });
 });

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { App } from "./App";
+import { hourlyResponse, hourlyRows } from "./test/hourlyFixture";
 import { createFetchMock, dashboardFixture } from "./test/mockApi";
 
 describe("Urban mobility dashboard", () => {
@@ -103,6 +104,25 @@ describe("Urban mobility dashboard", () => {
     render(<App />);
 
     expect(await screen.findByText("No daily metrics available")).toBeInTheDocument();
+  });
+
+  test("charts one bar per hour of day across a multi-day selection", async () => {
+    // Two busy hours on each of five days: 10 mart rows, still one 24-hour chart.
+    const rows = hourlyRows(5).filter((row) => row.pickup_hour < 2);
+    const fetchMock = createFetchMock();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes("/metrics/hourly-demand")
+          ? hourlyResponse(input, rows)
+          : fetchMock(input),
+      ),
+    );
+    render(<App />);
+
+    const heading = await screen.findByRole("heading", { name: "Pickup volume by hour" });
+    const panel = heading.closest("article")!;
+    expect(within(panel).getByRole("img")).toHaveAccessibleName("Trips chart with 24 data points");
   });
 
   test("renders anomaly table with quality reasons", async () => {

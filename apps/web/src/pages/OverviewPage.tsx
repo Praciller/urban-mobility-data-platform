@@ -99,7 +99,7 @@ export function OverviewPage({ data }: { data: DashboardData }) {
               </div>
               <BarChartPanel
                 bars={[{ key: "trip_count", name: "Trips", tone: "secondary" }]}
-                data={hourly.items}
+                data={hourly}
                 emptyTitle="No hourly demand metrics available"
                 xKey="pickup_hour"
               />

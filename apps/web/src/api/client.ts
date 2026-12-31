@@ -4,7 +4,8 @@ import type {
   DailyMetricsResponse,
   DailyMetric,
   HealthResponse,
-  HourlyDemandResponse,
+  HourlyDemandMetric,
+  HourlyTotal,
   MetadataResponse,
   OverviewMetrics,
   PaginatedResponse,
@@ -102,12 +103,7 @@ export async function fetchDashboardData(
       signal,
     ),
     fetchDailyTrend(common, signal),
-    requestPageOrEmpty<HourlyDemandResponse>(
-      "/metrics/hourly-demand",
-      { limit: Math.max(24, limit), ...common, sort_by: "pickup_hour", sort_order: "asc" },
-      Math.max(24, limit),
-      signal,
-    ),
+    fetchHourlyTotals(common, signal),
     requestPageOrEmpty<RevenueMetricsResponse>(
       "/metrics/revenue",
       { limit, ...common, sort_by: "pickup_date", sort_order: "asc" },
@@ -153,23 +149,20 @@ export async function fetchDashboardData(
 // Charts fetch the full selected date range independently of the visible table limit.
 // The API limits each page to 500 rows; stop explicitly rather than silently
 // truncating a chart if a request exceeds the supported display budget.
-export async function fetchDailyTrend(
+async function fetchAllRows<RowT>(
+  path: string,
   params: QueryParams,
+  maximumRows: number,
+  tooLargeMessage: string,
   signal?: AbortSignal,
-): Promise<DailyMetric[]> {
-  const rows: DailyMetric[] = [];
+): Promise<RowT[]> {
+  const rows: RowT[] = [];
   const pageSize = 500;
-  const maximumDays = 5000;
 
   for (let offset = 0; ; offset += pageSize) {
-    if (offset >= maximumDays) {
-      throw new ApiError(
-        "Date range too large for daily trends; narrow the filters",
-        "/metrics/daily",
-      );
-    }
-    const page = await requestPageOrEmpty<DailyMetricsResponse>(
-      "/metrics/daily",
+    if (offset >= maximumRows) throw new ApiError(tooLargeMessage, path);
+    const page = await requestPageOrEmpty<PaginatedResponse<RowT>>(
+      path,
       { ...params, limit: pageSize, offset, sort_by: "pickup_date", sort_order: "asc" },
       pageSize,
       signal,
@@ -177,6 +170,46 @@ export async function fetchDailyTrend(
     rows.push(...page.items);
     if (rows.length >= page.total || page.items.length === 0) return rows;
   }
+}
+
+export function fetchDailyTrend(params: QueryParams, signal?: AbortSignal): Promise<DailyMetric[]> {
+  return fetchAllRows<DailyMetric>(
+    "/metrics/daily",
+    params,
+    5000,
+    "Date range too large for daily trends; narrow the filters",
+    signal,
+  );
+}
+
+// The mart has one row per date and hour, so an hour-of-day chart must sum across dates.
+// Hours without trips have no mart row and are reported as zero.
+export async function fetchHourlyTotals(
+  params: QueryParams,
+  signal?: AbortSignal,
+): Promise<HourlyTotal[]> {
+  const rows = await fetchAllRows<HourlyDemandMetric>(
+    "/metrics/hourly-demand",
+    params,
+    5000 * 24,
+    "Date range too large for hourly totals; narrow the filters",
+    signal,
+  );
+  if (rows.length === 0) return [];
+
+  const totals: HourlyTotal[] = Array.from({ length: 24 }, (_, hour) => ({
+    pickup_hour: hour,
+    trip_count: 0,
+    passenger_count: 0,
+    total_revenue: 0,
+  }));
+  for (const row of rows) {
+    const total = totals[row.pickup_hour];
+    total.trip_count += row.trip_count;
+    total.passenger_count += row.passenger_count;
+    total.total_revenue += row.total_revenue;
+  }
+  return totals;
 }
 
 async function requestQualitySummary(

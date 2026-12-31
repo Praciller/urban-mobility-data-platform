@@ -214,7 +214,10 @@ const anomalies: AnomaliesResponse = {
   ],
 };
 
-export const dashboardFixture: DashboardData = {
+/** Raw endpoint payloads; the client turns `hourly` rows into hour-of-day totals. */
+type ApiFixture = Omit<DashboardData, "hourly"> & { hourly: HourlyDemandResponse };
+
+export const dashboardFixture: ApiFixture = {
   health,
   metadata,
   quality,
@@ -230,7 +233,7 @@ export const dashboardFixture: DashboardData = {
   anomalies,
 };
 
-export function createFetchMock(data: DashboardData = dashboardFixture) {
+export function createFetchMock(data: ApiFixture = dashboardFixture) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     const body = routeResponse(url, data);
@@ -241,7 +244,7 @@ export function createFetchMock(data: DashboardData = dashboardFixture) {
   });
 }
 
-function routeResponse(url: string, data: DashboardData): unknown {
+function routeResponse(url: string, data: ApiFixture): unknown {
   if (url.includes("/health")) return data.health;
   if (url.includes("/metadata")) return data.metadata;
   if (url.includes("/quality/summary")) return data.quality;

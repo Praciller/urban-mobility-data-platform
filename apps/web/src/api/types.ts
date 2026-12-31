@@ -70,6 +70,14 @@ export interface HourlyDemandMetric {
   total_revenue: number;
 }
 
+/** Demand for one hour of day, summed over every selected date. */
+export interface HourlyTotal {
+  pickup_hour: number;
+  trip_count: number;
+  passenger_count: number;
+  total_revenue: number;
+}
+
 export interface RevenueMetric {
   pickup_date: string;
   payment_type: number;
@@ -153,7 +161,7 @@ export interface DashboardData {
   overview: OverviewMetrics;
   daily: DailyMetricsResponse;
   dailyTrend: DailyMetric[];
-  hourly: HourlyDemandResponse;
+  hourly: HourlyTotal[];
   revenue: RevenueMetricsResponse;
   zones: ZonesResponse;
   routes: RoutesResponse;
