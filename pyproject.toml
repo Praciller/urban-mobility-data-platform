@@ -23,7 +23,7 @@ dev = [
   "dagster-webserver>=1.12,<2",
   "dbt-duckdb>=1.9,<2",
   "pre-commit>=4.2,<5",
-  "pytest>=8.4,<9",
+  "pytest>=9.0.3,<10",
   "ruff>=0.11,<1",
 ]
 
