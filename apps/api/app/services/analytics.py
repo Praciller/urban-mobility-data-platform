@@ -126,22 +126,36 @@ class AnalyticsService:
 
     def zones(
         self,
+        start_date: date | None,
+        end_date: date | None,
         limit: int,
         offset: int,
         sort_by: str,
         sort_order: str,
     ) -> PageResult:
-        return self.repository.zones(limit, offset, sort_by, sort_order)
+        self.validate_date_range(start_date, end_date)
+        return self.repository.zones(start_date, end_date, limit, offset, sort_by, sort_order)
 
     def top_routes(
         self,
+        start_date: date | None,
+        end_date: date | None,
         zone_id: int | None,
         limit: int,
         offset: int,
         sort_by: str,
         sort_order: str,
     ) -> PageResult:
-        return self.repository.top_routes(zone_id, limit, offset, sort_by, sort_order)
+        self.validate_date_range(start_date, end_date)
+        return self.repository.top_routes(
+            start_date,
+            end_date,
+            zone_id,
+            limit,
+            offset,
+            sort_by,
+            sort_order,
+        )
 
     def anomalies(
         self,
