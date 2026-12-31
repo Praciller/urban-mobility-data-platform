@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -351,28 +351,5 @@ describe("Urban mobility dashboard", () => {
     )!;
     expect(within(rows).getByText("$83.50")).toBeInTheDocument();
     expect(screen.getAllByText("Daily trend unavailable")).toHaveLength(2);
-  });
-
-  test.each([
-    ["Zone Analytics", "/zones"],
-    ["Route Analytics", "/routes/top"],
-  ])("applies the date filter to %s", async (page, endpoint) => {
-    const fetchMock = createFetchMock();
-    vi.stubGlobal("fetch", fetchMock);
-    render(<App />);
-    await userEvent.click(await screen.findByRole("button", { name: page }));
-    await screen.findByRole("heading", { name: page });
-
-    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-01-02" } });
-    fireEvent.change(screen.getByLabelText("End date"), { target: { value: "2026-01-03" } });
-
-    await waitFor(() => {
-      const last = fetchMock.mock.calls
-        .map(([input]) => new URL(String(input)))
-        .filter((url) => url.pathname === endpoint)
-        .at(-1)!;
-      expect(last.searchParams.get("start_date")).toBe("2026-01-02");
-      expect(last.searchParams.get("end_date")).toBe("2026-01-03");
-    });
   });
 });
