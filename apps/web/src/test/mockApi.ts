@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import type {
   AnomaliesResponse,
   DailyMetricsResponse,
-  DashboardData,
   HealthResponse,
   HourlyDemandResponse,
   MetadataResponse,
@@ -214,17 +213,27 @@ const anomalies: AnomaliesResponse = {
   ],
 };
 
-/** Raw endpoint payloads; the client turns `hourly` rows into hour-of-day totals. */
-type ApiFixture = Omit<DashboardData, "hourly"> & { hourly: HourlyDemandResponse };
+/** The payload each endpoint returns. */
+interface ApiFixture {
+  health: HealthResponse;
+  metadata: MetadataResponse;
+  quality: QualitySummary;
+  overview: OverviewMetrics;
+  daily: DailyMetricsResponse;
+  hourly: HourlyDemandResponse;
+  revenue: RevenueMetricsResponse;
+  zones: ZonesResponse;
+  zoneSummary: ZoneSummary;
+  routes: RoutesResponse;
+  anomalies: AnomaliesResponse;
+}
 
 export const dashboardFixture: ApiFixture = {
   health,
   metadata,
   quality,
-  qualityError: null,
   overview,
   daily,
-  dailyTrend: daily.items,
   hourly,
   revenue,
   zones,

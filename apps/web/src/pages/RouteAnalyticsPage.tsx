@@ -1,9 +1,10 @@
 import { BarChartPanel } from "../components/Charts";
 import { DataTable } from "../components/DataTable";
-import type { DashboardData, RouteMetric } from "../api/types";
+import type { PageData } from "../api/pages";
+import type { RouteMetric } from "../api/types";
 import { formatCurrency, formatDuration, formatMiles, formatNumber } from "../lib/format";
 
-export function RouteAnalyticsPage({ data }: { data: DashboardData }) {
+export function RouteAnalyticsPage({ data }: { data: PageData["routes"] }) {
   const routeRows = data.routes.items.map((route) => ({
     ...route,
     route_label: `${route.pickup_zone_name} to ${route.dropoff_zone_name}`,

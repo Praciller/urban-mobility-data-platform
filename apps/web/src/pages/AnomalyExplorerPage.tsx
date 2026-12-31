@@ -1,5 +1,6 @@
 import { DataTable } from "../components/DataTable";
-import type { AnomalousTrip, DashboardData } from "../api/types";
+import type { PageData } from "../api/pages";
+import type { AnomalousTrip } from "../api/types";
 import {
   formatCurrency,
   formatDateTime,
@@ -8,7 +9,7 @@ import {
   formatNumber,
 } from "../lib/format";
 
-export function AnomalyExplorerPage({ data }: { data: DashboardData }) {
+export function AnomalyExplorerPage({ data }: { data: PageData["anomalies"] }) {
   return (
     <div className="page-stack">
       <section className="page-heading">

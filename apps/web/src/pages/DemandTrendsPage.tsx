@@ -1,6 +1,7 @@
 import { BarChartPanel, LineChartPanel } from "../components/Charts";
 import { DataTable } from "../components/DataTable";
-import type { DashboardData, DailyMetric } from "../api/types";
+import type { PageData } from "../api/pages";
+import type { DailyMetric } from "../api/types";
 import {
   formatCurrency,
   formatDate,
@@ -9,7 +10,7 @@ import {
   formatNumber,
 } from "../lib/format";
 
-export function DemandTrendsPage({ data }: { data: DashboardData }) {
+export function DemandTrendsPage({ data }: { data: PageData["demand"] }) {
   return (
     <div className="page-stack">
       <section className="page-heading">

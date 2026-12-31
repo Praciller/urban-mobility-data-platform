@@ -1,7 +1,7 @@
 import { BarChartPanel, LineChartPanel } from "../components/Charts";
 import { EmptyState } from "../components/StateBlocks";
 import { StatCard } from "../components/StatCard";
-import type { DashboardData } from "../api/types";
+import type { PageData, ShellData } from "../api/pages";
 import {
   formatCompactNumber,
   formatCurrency,
@@ -11,8 +11,9 @@ import {
   formatServices,
 } from "../lib/format";
 
-export function OverviewPage({ data }: { data: DashboardData }) {
-  const { overview, dailyTrend, hourly, metadata } = data;
+export function OverviewPage({ data, shell }: { data: PageData["overview"]; shell: ShellData }) {
+  const { overview, dailyTrend, hourly } = data;
+  const { health, metadata } = shell;
 
   return (
     <div className="page-stack">
@@ -28,7 +29,7 @@ export function OverviewPage({ data }: { data: DashboardData }) {
         </div>
         <div className="hero-meta">
           <span>{formatNumber(metadata.row_counts.fct_trips)} fact rows</span>
-          <span>{formatNumber(data.health.available_marts.length)} available marts</span>
+          <span>{formatNumber(health.available_marts.length)} available marts</span>
         </div>
       </section>
 

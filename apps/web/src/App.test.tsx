@@ -247,7 +247,8 @@ describe("Urban mobility dashboard", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
 
-    await screen.findByRole("heading", { name: "Overview" });
+    await userEvent.click(await screen.findByRole("button", { name: "Zone Analytics" }));
+    await screen.findByRole("heading", { name: "Zone Analytics" });
     await userEvent.selectOptions(screen.getByLabelText("Rows per table"), "25");
 
     await waitFor(() => {
@@ -256,5 +257,35 @@ describe("Urban mobility dashboard", () => {
         expect.any(Object),
       );
     });
+  });
+
+  test.each([
+    ["Demand Trends", ["/metrics/daily"]],
+    ["Zone Analytics", ["/zones", "/zones/1/summary"]],
+    ["Route Analytics", ["/routes/top"]],
+    ["Revenue Analytics", ["/metrics/revenue"]],
+    ["Anomaly Explorer", ["/anomalies"]],
+    ["Data Quality / Pipeline Status", ["/quality/summary"]],
+  ])("requests only what %s needs", async (page, endpoints) => {
+    const fetchMock = createFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
+    const requestedPaths = () => [
+      ...new Set(fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname)),
+    ];
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Overview" });
+    expect(requestedPaths().sort()).toEqual([
+      "/health",
+      "/metadata",
+      "/metrics/daily",
+      "/metrics/hourly-demand",
+      "/metrics/overview",
+    ]);
+
+    fetchMock.mockClear();
+    await userEvent.click(screen.getByRole("button", { name: page }));
+    await screen.findByRole("heading", { name: page });
+    expect(requestedPaths().sort()).toEqual(endpoints);
   });
 });

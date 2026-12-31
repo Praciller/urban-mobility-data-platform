@@ -1,6 +1,5 @@
 import type {
   AnomaliesResponse,
-  DashboardData,
   DailyMetricsResponse,
   DailyMetric,
   HealthResponse,
@@ -72,78 +71,87 @@ export async function requestJson<ResponseT>(
   return (await response.json()) as ResponseT;
 }
 
-export async function fetchDashboardData(
+export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return requestJson<HealthResponse>("/health", {}, signal);
+}
+
+export function fetchMetadata(signal?: AbortSignal): Promise<MetadataResponse> {
+  return requestJson<MetadataResponse>("/metadata", {}, signal);
+}
+
+export function fetchDailyMetrics(
   filters: DashboardFilters,
   signal?: AbortSignal,
-): Promise<Omit<DashboardData, "zoneSummary">> {
-  const common = dateQuery(filters);
-  const limit = filters.limit;
+): Promise<DailyMetricsResponse> {
+  return requestPageOrEmpty<DailyMetricsResponse>(
+    "/metrics/daily",
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_date",
+      sort_order: "asc",
+    },
+    filters.limit,
+    signal,
+  );
+}
 
-  const [
-    health,
-    metadata,
-    qualityResult,
-    overview,
-    daily,
-    dailyTrend,
-    hourly,
-    revenue,
-    zones,
-    routes,
-    anomalies,
-  ] = await Promise.all([
-    requestJson<HealthResponse>("/health", {}, signal),
-    requestJson<MetadataResponse>("/metadata", {}, signal),
-    requestQualitySummary(signal),
-    requestOverviewOrEmpty(common, signal),
-    requestPageOrEmpty<DailyMetricsResponse>(
-      "/metrics/daily",
-      { limit, ...common, sort_by: "pickup_date", sort_order: "asc" },
-      limit,
-      signal,
-    ),
-    fetchDailyTrend(common, signal),
-    fetchHourlyTotals(common, signal),
-    requestPageOrEmpty<RevenueMetricsResponse>(
-      "/metrics/revenue",
-      { limit, ...common, sort_by: "pickup_date", sort_order: "asc" },
-      limit,
-      signal,
-    ),
-    requestPageOrEmpty<ZonesResponse>(
-      "/zones",
-      { limit, sort_by: "pickup_trip_count", sort_order: "desc" },
-      limit,
-      signal,
-    ),
-    requestPageOrEmpty<RoutesResponse>(
-      "/routes/top",
-      { limit, sort_by: "trip_count", sort_order: "desc" },
-      limit,
-      signal,
-    ),
-    requestPageOrEmpty<AnomaliesResponse>(
-      "/anomalies",
-      { limit, ...common, sort_by: "pickup_datetime", sort_order: "desc" },
-      limit,
-      signal,
-    ),
-  ]);
+export function fetchRevenueMetrics(
+  filters: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<RevenueMetricsResponse> {
+  return requestPageOrEmpty<RevenueMetricsResponse>(
+    "/metrics/revenue",
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_date",
+      sort_order: "asc",
+    },
+    filters.limit,
+    signal,
+  );
+}
 
-  return {
-    health,
-    metadata,
-    quality: qualityResult.data,
-    qualityError: qualityResult.error,
-    overview,
-    daily,
-    dailyTrend,
-    hourly,
-    revenue,
-    zones,
-    routes,
-    anomalies,
-  };
+export function fetchZones(
+  { limit }: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<ZonesResponse> {
+  return requestPageOrEmpty<ZonesResponse>(
+    "/zones",
+    { limit, sort_by: "pickup_trip_count", sort_order: "desc" },
+    limit,
+    signal,
+  );
+}
+
+export function fetchTopRoutes(
+  { limit }: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<RoutesResponse> {
+  return requestPageOrEmpty<RoutesResponse>(
+    "/routes/top",
+    { limit, sort_by: "trip_count", sort_order: "desc" },
+    limit,
+    signal,
+  );
+}
+
+export function fetchAnomalies(
+  filters: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<AnomaliesResponse> {
+  return requestPageOrEmpty<AnomaliesResponse>(
+    "/anomalies",
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_datetime",
+      sort_order: "desc",
+    },
+    filters.limit,
+    signal,
+  );
 }
 
 // Charts fetch the full selected date range independently of the visible table limit.
@@ -212,7 +220,7 @@ export async function fetchHourlyTotals(
   return totals;
 }
 
-async function requestQualitySummary(
+export async function fetchQualitySummary(
   signal?: AbortSignal,
 ): Promise<{ data: QualitySummary | null; error: string | null }> {
   try {
@@ -229,7 +237,7 @@ async function requestQualitySummary(
   }
 }
 
-async function requestOverviewOrEmpty(
+export async function fetchOverview(
   params: QueryParams,
   signal?: AbortSignal,
 ): Promise<OverviewMetrics> {

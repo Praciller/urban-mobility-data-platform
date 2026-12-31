@@ -152,19 +152,3 @@ export type RevenueMetricsResponse = PaginatedResponse<RevenueMetric>;
 export type ZonesResponse = PaginatedResponse<ZoneMetric>;
 export type RoutesResponse = PaginatedResponse<RouteMetric>;
 export type AnomaliesResponse = PaginatedResponse<AnomalousTrip>;
-
-export interface DashboardData {
-  health: HealthResponse;
-  metadata: MetadataResponse;
-  quality: QualitySummary | null;
-  qualityError: string | null;
-  overview: OverviewMetrics;
-  daily: DailyMetricsResponse;
-  dailyTrend: DailyMetric[];
-  hourly: HourlyTotal[];
-  revenue: RevenueMetricsResponse;
-  zones: ZonesResponse;
-  routes: RoutesResponse;
-  anomalies: AnomaliesResponse;
-  zoneSummary: ZoneSummary | null;
-}

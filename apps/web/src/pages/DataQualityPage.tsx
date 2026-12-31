@@ -1,22 +1,24 @@
 import { DataTable } from "../components/DataTable";
 import { StatCard } from "../components/StatCard";
-import type { DashboardData } from "../api/types";
+import type { PageData, ShellData } from "../api/pages";
 import { formatDate, formatNumber, formatServices, formatUtcDateTime } from "../lib/format";
 import { EmptyState } from "../components/StateBlocks";
 
 interface DataQualityPageProps {
-  data: DashboardData;
+  data: PageData["quality"];
   exportUrl: string;
+  shell: ShellData;
 }
 
-export function DataQualityPage({ data, exportUrl }: DataQualityPageProps) {
-  const rowCounts = Object.entries(data.metadata.row_counts).map(([relation, rows]) => ({
+export function DataQualityPage({ data, exportUrl, shell }: DataQualityPageProps) {
+  const { health, metadata } = shell;
+  const rowCounts = Object.entries(metadata.row_counts).map(([relation, rows]) => ({
     relation,
     rows,
   }));
-  const marts = data.health.available_marts.map((mart) => ({ mart, status: "available" }));
-  const missing = data.health.missing_marts.map((mart) => ({ mart, status: "missing" }));
-  const dateRange = data.metadata.available_date_range;
+  const marts = health.available_marts.map((mart) => ({ mart, status: "available" }));
+  const missing = health.missing_marts.map((mart) => ({ mart, status: "missing" }));
+  const dateRange = metadata.available_date_range;
   const qualityRules = Object.entries(data.quality?.rule_counts ?? {}).map(([rule, rows]) => ({
     rule,
     rows,
@@ -34,22 +36,19 @@ export function DataQualityPage({ data, exportUrl }: DataQualityPageProps) {
       <section className="stat-grid">
         <StatCard
           label="API status"
-          value={data.health.status}
-          detail={data.health.duckdb_available ? "DuckDB available" : "DuckDB unavailable"}
+          value={health.status}
+          detail={health.duckdb_available ? "DuckDB available" : "DuckDB unavailable"}
         />
         <StatCard
           label="Data freshness"
-          value={formatUtcDateTime(data.health.data_freshness)}
+          value={formatUtcDateTime(health.data_freshness)}
           valueSize="compact"
         />
-        <StatCard
-          label="Available marts"
-          value={formatNumber(data.health.available_marts.length)}
-        />
+        <StatCard label="Available marts" value={formatNumber(health.available_marts.length)} />
         <StatCard
           label="Missing marts"
-          tone={data.health.missing_marts.length > 0 ? "warning" : "success"}
-          value={formatNumber(data.health.missing_marts.length)}
+          tone={health.missing_marts.length > 0 ? "warning" : "success"}
+          value={formatNumber(health.missing_marts.length)}
         />
         <StatCard
           label="Rejected rows"
@@ -169,7 +168,7 @@ export function DataQualityPage({ data, exportUrl }: DataQualityPageProps) {
         <div className="metadata-grid">
           <div>
             <span>Service</span>
-            <strong>{formatServices(data.metadata.supported_services)}</strong>
+            <strong>{formatServices(metadata.supported_services)}</strong>
           </div>
           <div>
             <span>Date range</span>
@@ -186,9 +185,9 @@ export function DataQualityPage({ data, exportUrl }: DataQualityPageProps) {
           <div>
             <span>dbt readiness</span>
             <strong>
-              {data.health.missing_marts.length === 0
-                ? `${data.health.available_marts.length} marts ready`
-                : `${data.health.missing_marts.length} marts missing`}
+              {health.missing_marts.length === 0
+                ? `${health.available_marts.length} marts ready`
+                : `${health.missing_marts.length} marts missing`}
             </strong>
           </div>
         </div>

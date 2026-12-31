@@ -1,9 +1,10 @@
 import { BarChartPanel } from "../components/Charts";
 import { DataTable } from "../components/DataTable";
-import type { DashboardData, RevenueMetric } from "../api/types";
+import type { PageData } from "../api/pages";
+import type { RevenueMetric } from "../api/types";
 import { formatCurrency, formatDate, formatNumber, formatPaymentType } from "../lib/format";
 
-export function RevenueAnalyticsPage({ data }: { data: DashboardData }) {
+export function RevenueAnalyticsPage({ data }: { data: PageData["revenue"] }) {
   return (
     <div className="page-stack">
       <section className="page-heading">

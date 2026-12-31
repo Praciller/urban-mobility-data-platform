@@ -1,16 +1,12 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 
-import {
-  dailyMetricsCsvUrl,
-  fetchDashboardData,
-  fetchZoneSummary,
-  getApiBaseUrl,
-} from "./api/client";
-import type { DashboardData } from "./api/types";
+import { dailyMetricsCsvUrl, getApiBaseUrl } from "./api/client";
+import { loadPage, loadShell } from "./api/pages";
 import { AppShell } from "./components/AppShell";
 import { ErrorState, LoadingState } from "./components/StateBlocks";
 import { defaultFilters } from "./lib/filters";
 import type { DashboardFilters, DashboardPageId } from "./lib/filters";
+import { useLoader } from "./lib/useLoader";
 
 const AnomalyExplorerPage = lazy(() =>
   import("./pages/AnomalyExplorerPage").then((module) => ({
@@ -43,67 +39,44 @@ const ZoneAnalyticsPage = lazy(() =>
 export function App() {
   const [activePage, setActivePage] = useState<DashboardPageId>("overview");
   const [filters, setFilters] = useState<DashboardFilters>(defaultFilters);
-  const [data, setData] = useState<DashboardData | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [reloadToken, setReloadToken] = useState(0);
 
   const hosted = new URL(getApiBaseUrl()).hostname.endsWith(".onrender.com");
   const exportUrl = useMemo(() => dailyMetricsCsvUrl(filters), [filters]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadDashboard(): Promise<void> {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const dashboard = await fetchDashboardData(filters, controller.signal);
-        const firstZone = dashboard.zones.items[0];
-        const zoneSummary = firstZone
-          ? await fetchZoneSummary(firstZone.zone_id, filters, controller.signal)
-          : null;
-
-        setData({ ...dashboard, zoneSummary });
-      } catch (caught) {
-        if (controller.signal.aborted) return;
-        setData(null);
-        setError(caught instanceof Error ? caught.message : "Unable to load dashboard data");
-      } finally {
-        if (!controller.signal.aborted) setIsLoading(false);
-      }
-    }
-
-    void loadDashboard();
-    return () => controller.abort();
-  }, [filters, reloadToken]);
+  const loadActivePage = useCallback(
+    (signal: AbortSignal) => loadPage(activePage, filters, signal),
+    [activePage, filters],
+  );
+  const shell = useLoader(loadShell, reloadToken);
+  const page = useLoader(loadActivePage, reloadToken);
+  const error = shell.error ?? page.error;
 
   function updateFilters(nextFilters: Partial<DashboardFilters>): void {
     setFilters((current) => ({ ...current, ...nextFilters }));
   }
 
   function renderPage() {
-    if (!data) {
+    const loaded = page.value;
+    if (!shell.value || loaded?.page !== activePage) {
       return <LoadingState hosted={hosted} />;
     }
 
-    switch (activePage) {
+    switch (loaded.page) {
       case "demand":
-        return <DemandTrendsPage data={data} />;
+        return <DemandTrendsPage data={loaded.data} />;
       case "zones":
-        return <ZoneAnalyticsPage data={data} />;
+        return <ZoneAnalyticsPage data={loaded.data} />;
       case "routes":
-        return <RouteAnalyticsPage data={data} />;
+        return <RouteAnalyticsPage data={loaded.data} />;
       case "revenue":
-        return <RevenueAnalyticsPage data={data} />;
+        return <RevenueAnalyticsPage data={loaded.data} />;
       case "anomalies":
-        return <AnomalyExplorerPage data={data} />;
+        return <AnomalyExplorerPage data={loaded.data} />;
       case "quality":
-        return <DataQualityPage data={data} exportUrl={exportUrl} />;
+        return <DataQualityPage data={loaded.data} exportUrl={exportUrl} shell={shell.value} />;
       case "overview":
-      default:
-        return <OverviewPage data={data} />;
+        return <OverviewPage data={loaded.data} shell={shell.value} />;
     }
   }
 
@@ -112,9 +85,9 @@ export function App() {
       activePage={activePage}
       exportUrl={exportUrl}
       filters={filters}
-      health={data?.health}
-      isLoading={isLoading}
-      metadata={data?.metadata}
+      health={shell.value?.health}
+      isLoading={shell.isLoading || page.isLoading}
+      metadata={shell.value?.metadata}
       onFilterChange={updateFilters}
       onPageChange={setActivePage}
       onReload={() => setReloadToken((current) => current + 1)}
@@ -125,8 +98,6 @@ export function App() {
           message={error}
           onRetry={() => setReloadToken((current) => current + 1)}
         />
-      ) : isLoading && !data ? (
-        <LoadingState hosted={hosted} />
       ) : (
         <Suspense fallback={<LoadingState hosted={hosted} />}>{renderPage()}</Suspense>
       )}

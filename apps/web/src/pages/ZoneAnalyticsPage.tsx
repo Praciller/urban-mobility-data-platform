@@ -1,10 +1,11 @@
 import { BarChartPanel } from "../components/Charts";
 import { DataTable } from "../components/DataTable";
 import { StatCard } from "../components/StatCard";
-import type { DashboardData, ZoneMetric } from "../api/types";
+import type { PageData } from "../api/pages";
+import type { ZoneMetric } from "../api/types";
 import { formatCurrency, formatDuration, formatMiles, formatNumber } from "../lib/format";
 
-export function ZoneAnalyticsPage({ data }: { data: DashboardData }) {
+export function ZoneAnalyticsPage({ data }: { data: PageData["zones"] }) {
   const summary = data.zoneSummary;
 
   return (
