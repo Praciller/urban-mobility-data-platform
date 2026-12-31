@@ -50,6 +50,9 @@ Retry action. The full-page API-unavailable state appears only when every reques
 `Pickup volume by hour` totals `/metrics/hourly-demand` rows by hour of day across the selected
 dates, so it always has 24 values when the selection has any demand.
 
+Zone Analytics and Route Analytics read marts without a date column. They hide the date filter,
+ignore dates chosen on other pages, and state the full period the data covers.
+
 ## Verification
 
 ```powershell

@@ -118,7 +118,7 @@ export async function loadPage(
       const zones = await settle(fetchZones(filters, signal));
       const firstZone = zones.ok ? zones.value.items[0] : undefined;
       const zoneSummary = firstZone
-        ? await settle(fetchZoneSummary(firstZone.zone_id, filters, signal))
+        ? await settle(fetchZoneSummary(firstZone.zone_id, signal))
         : null;
       return { page, data: { zones, zoneSummary } };
     }

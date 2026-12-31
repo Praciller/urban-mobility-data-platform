@@ -4,7 +4,7 @@ import { dailyMetricsCsvUrl, getApiBaseUrl } from "./api/client";
 import { loadPage, loadShell, totalFailure } from "./api/pages";
 import { AppShell } from "./components/AppShell";
 import { ErrorState, LoadingState } from "./components/StateBlocks";
-import { defaultFilters } from "./lib/filters";
+import { defaultFilters, supportsDateFilter } from "./lib/filters";
 import type { DashboardFilters, DashboardPageId } from "./lib/filters";
 import { useLoader } from "./lib/useLoader";
 
@@ -42,7 +42,10 @@ export function App() {
   const [reloadToken, setReloadToken] = useState(0);
 
   const hosted = new URL(getApiBaseUrl()).hostname.endsWith(".onrender.com");
-  const exportUrl = useMemo(() => dailyMetricsCsvUrl(filters), [filters]);
+  const exportUrl = useMemo(
+    () => dailyMetricsCsvUrl(supportsDateFilter(activePage) ? filters : defaultFilters),
+    [activePage, filters],
+  );
 
   const loadActivePage = useCallback(
     (signal: AbortSignal) => loadPage(activePage, filters, signal),

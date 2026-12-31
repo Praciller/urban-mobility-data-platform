@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -351,5 +351,43 @@ describe("Urban mobility dashboard", () => {
     )!;
     expect(within(rows).getByText("$83.50")).toBeInTheDocument();
     expect(screen.getAllByText("Daily trend unavailable")).toHaveLength(2);
+  });
+
+  test.each([
+    ["Zone Analytics", ["/zones", "/zones/1/summary"]],
+    ["Route Analytics", ["/routes/top"]],
+  ])("covers all dates on %s without a date filter", async (page, endpoints) => {
+    const fetchMock = createFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await screen.findByRole("heading", { name: "Overview" });
+    fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-01-02" } });
+    expect(screen.getByRole("link", { name: "Export daily CSV" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("start_date=2026-01-02"),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: page }));
+    await screen.findByRole("heading", { name: page });
+
+    expect(screen.queryByLabelText("Start date")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("End date")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Rows per table")).toBeInTheDocument();
+    expect(
+      screen.getByText("Covers all available dates: 2026-01-01 to 2026-01-02"),
+    ).toBeInTheDocument();
+    // A date chosen on another page must not narrow anything here unseen.
+    expect(screen.getByRole("link", { name: "Export daily CSV" })).toHaveAttribute(
+      "href",
+      expect.not.stringContaining("start_date"),
+    );
+    const requests = fetchMock.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .filter((url) => endpoints.includes(url.pathname));
+    expect(requests).toHaveLength(endpoints.length);
+    expect(requests.every((url) => !url.searchParams.has("start_date"))).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(screen.getByLabelText("Start date")).toHaveValue("2026-01-02");
   });
 });

@@ -268,12 +268,9 @@ async function requestPageOrEmpty<ResponseT extends PaginatedResponse<unknown>>(
   }
 }
 
-export function fetchZoneSummary(
-  zoneId: number,
-  filters: DashboardFilters,
-  signal?: AbortSignal,
-): Promise<ZoneSummary> {
-  return requestJson<ZoneSummary>(`/zones/${zoneId}/summary`, dateQuery(filters), signal);
+/** Covers all dates, like the zone list it is shown with. */
+export function fetchZoneSummary(zoneId: number, signal?: AbortSignal): Promise<ZoneSummary> {
+  return requestJson<ZoneSummary>(`/zones/${zoneId}/summary`, {}, signal);
 }
 
 export function dailyMetricsCsvUrl(filters: DashboardFilters): string {

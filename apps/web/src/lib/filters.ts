@@ -30,6 +30,11 @@ export const dashboardPages: DashboardPage[] = [
 
 export type DashboardPageId = DashboardPage["id"];
 
+/** The zone and route endpoints have no date parameters, so these pages cover all dates. */
+export function supportsDateFilter(page: DashboardPageId): boolean {
+  return page !== "zones" && page !== "routes";
+}
+
 export function dateQuery(filters: DashboardFilters): Record<string, string> {
   const query: Record<string, string> = {};
   if (filters.startDate) query.start_date = filters.startDate;
