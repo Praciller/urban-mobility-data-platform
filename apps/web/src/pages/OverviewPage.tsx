@@ -1,7 +1,7 @@
 import { BarChartPanel, LineChartPanel } from "../components/Charts";
-import { EmptyState } from "../components/StateBlocks";
+import { EmptyState, ResourceView } from "../components/StateBlocks";
 import { StatCard } from "../components/StatCard";
-import type { DashboardData } from "../api/types";
+import type { PageData, ShellData } from "../api/pages";
 import {
   formatCompactNumber,
   formatCurrency,
@@ -11,8 +11,17 @@ import {
   formatServices,
 } from "../lib/format";
 
-export function OverviewPage({ data }: { data: DashboardData }) {
-  const { overview, dailyTrend, hourly, metadata } = data;
+export function OverviewPage({
+  data,
+  onRetry,
+  shell,
+}: {
+  data: PageData["overview"];
+  onRetry: () => void;
+  shell: ShellData;
+}) {
+  const { overview, dailyTrend, hourly } = data;
+  const { health, metadata } = shell;
 
   return (
     <div className="page-stack">
@@ -20,58 +29,74 @@ export function OverviewPage({ data }: { data: DashboardData }) {
         <div>
           <h2>Overview</h2>
           <p>
-            <strong className="inline-highlight">
-              {formatServices(metadata.supported_services)}
-            </strong>
+            {metadata.ok ? (
+              <strong className="inline-highlight">
+                {formatServices(metadata.value.supported_services)}
+              </strong>
+            ) : (
+              "Yellow Taxi analytics"
+            )}
             <span> with local sample data, read-only API calls, and no cloud dependencies.</span>
           </p>
         </div>
         <div className="hero-meta">
-          <span>{formatNumber(metadata.row_counts.fct_trips)} fact rows</span>
-          <span>{formatNumber(data.health.available_marts.length)} available marts</span>
+          <span>
+            {formatNumber(metadata.ok ? metadata.value.row_counts.fct_trips : null)} fact rows
+          </span>
+          <span>
+            {formatNumber(health.ok ? health.value.available_marts.length : null)} available marts
+          </span>
         </div>
       </section>
 
-      {overview.total_trips === 0 ? (
+      {overview.ok && overview.value.total_trips === 0 ? (
         <EmptyState
           detail="Adjust the date filters or rerun the bounded local demo."
           title="No overview metrics available"
         />
       ) : (
         <>
-          <section className="stat-grid">
-            <StatCard
-              label="Trips"
-              value={formatCompactNumber(overview.total_trips)}
-              detail="Filtered total"
-            />
-            <StatCard
-              label="Revenue"
-              value={formatCurrency(overview.total_revenue)}
-              detail="Total amount"
-            />
-            <StatCard
-              label="Average fare"
-              value={formatCurrency(overview.average_fare)}
-              detail="Per trip"
-            />
-            <StatCard
-              label="Average duration"
-              value={formatDuration(overview.average_duration_minutes)}
-              detail="Trip time"
-            />
-            <StatCard
-              label="Distance"
-              value={formatMiles(overview.total_distance)}
-              detail="Total miles"
-            />
-            <StatCard
-              detail={`${formatNumber(overview.warning_trip_count)} warning trips`}
-              label="Airport trips"
-              tone={overview.warning_trip_count > 0 ? "warning" : "success"}
-              value={formatNumber(overview.airport_trip_count)}
-            />
-          </section>
+          <ResourceView
+            errorTitle="Overview metrics unavailable"
+            onRetry={onRetry}
+            resource={overview}
+          >
+            {(metrics) => (
+              <section className="stat-grid">
+                <StatCard
+                  label="Trips"
+                  value={formatCompactNumber(metrics.total_trips)}
+                  detail="Filtered total"
+                />
+                <StatCard
+                  label="Revenue"
+                  value={formatCurrency(metrics.total_revenue)}
+                  detail="Total amount"
+                />
+                <StatCard
+                  label="Average fare"
+                  value={formatCurrency(metrics.average_fare)}
+                  detail="Per trip"
+                />
+                <StatCard
+                  label="Average duration"
+                  value={formatDuration(metrics.average_duration_minutes)}
+                  detail="Trip time"
+                />
+                <StatCard
+                  label="Distance"
+                  value={formatMiles(metrics.total_distance)}
+                  detail="Total miles"
+                />
+                <StatCard
+                  detail={`${formatNumber(metrics.warning_trip_count)} warning trips`}
+                  label="Airport trips"
+                  tone={metrics.warning_trip_count > 0 ? "warning" : "success"}
+                  value={formatNumber(metrics.airport_trip_count)}
+                />
+              </section>
+            )}
+          </ResourceView>
 
           <section className="panel-grid">
             <article className="panel panel--wide">
@@ -80,15 +105,23 @@ export function OverviewPage({ data }: { data: DashboardData }) {
                   <h3>Daily trip and revenue trend</h3>
                 </div>
               </div>
-              <LineChartPanel
-                data={dailyTrend}
-                emptyTitle="No daily metrics available"
-                lines={[
-                  { key: "trip_count", name: "Trips", tone: "primary" },
-                  { key: "total_revenue", name: "Revenue", tone: "accent" },
-                ]}
-                xKey="pickup_date"
-              />
+              <ResourceView
+                errorTitle="Daily trend unavailable"
+                onRetry={onRetry}
+                resource={dailyTrend}
+              >
+                {(rows) => (
+                  <LineChartPanel
+                    data={rows}
+                    emptyTitle="No daily metrics available"
+                    lines={[
+                      { key: "trip_count", name: "Trips", tone: "primary" },
+                      { key: "total_revenue", name: "Revenue", tone: "accent" },
+                    ]}
+                    xKey="pickup_date"
+                  />
+                )}
+              </ResourceView>
             </article>
 
             <article className="panel">
@@ -97,12 +130,20 @@ export function OverviewPage({ data }: { data: DashboardData }) {
                   <h3>Pickup volume by hour</h3>
                 </div>
               </div>
-              <BarChartPanel
-                bars={[{ key: "trip_count", name: "Trips", tone: "secondary" }]}
-                data={hourly.items}
-                emptyTitle="No hourly demand metrics available"
-                xKey="pickup_hour"
-              />
+              <ResourceView
+                errorTitle="Hourly demand unavailable"
+                onRetry={onRetry}
+                resource={hourly}
+              >
+                {(rows) => (
+                  <BarChartPanel
+                    bars={[{ key: "trip_count", name: "Trips", tone: "secondary" }]}
+                    data={rows}
+                    emptyTitle="No hourly demand metrics available"
+                    xKey="pickup_hour"
+                  />
+                )}
+              </ResourceView>
             </article>
           </section>
         </>

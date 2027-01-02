@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 
-import { dashboardPages, limitOptions } from "../lib/filters";
+import { dashboardPages, limitOptions, supportsDateFilter } from "../lib/filters";
 import type { DashboardFilters, DashboardPageId } from "../lib/filters";
 import { formatUtcDateTime } from "../lib/format";
 import type { HealthResponse, MetadataResponse } from "../api/types";
@@ -11,6 +11,7 @@ interface AppShellProps {
   exportUrl: string;
   filters: DashboardFilters;
   health?: HealthResponse;
+  healthFailed?: boolean;
   metadata?: MetadataResponse;
   isLoading: boolean;
   onFilterChange: (filters: Partial<DashboardFilters>) => void;
@@ -24,6 +25,7 @@ export function AppShell({
   exportUrl,
   filters,
   health,
+  healthFailed = false,
   metadata,
   isLoading,
   onFilterChange,
@@ -31,7 +33,12 @@ export function AppShell({
   onReload,
 }: AppShellProps) {
   const [isNavigationOpen, setIsNavigationOpen] = useState(false);
+  const hasDateFilter = supportsDateFilter(activePage);
   const dateRange = metadata?.available_date_range;
+  const period = dateRange ? `${dateRange.start_date} to ${dateRange.end_date}` : null;
+  const periodNote = hasDateFilter
+    ? period && `Data range ${period}`
+    : `Covers all available dates${period ? `: ${period}` : ""}`;
 
   return (
     <div className="app-shell">
@@ -91,7 +98,11 @@ export function AppShell({
               className={health?.duckdb_available ? "status-pill status-pill--ok" : "status-pill"}
               role="status"
             >
-              {health?.duckdb_available ? "DuckDB connected" : "DuckDB status pending"}
+              {health?.duckdb_available
+                ? "DuckDB connected"
+                : healthFailed
+                  ? "DuckDB status unavailable"
+                  : "DuckDB status pending"}
             </span>
             <small>
               {health?.data_freshness
@@ -102,24 +113,28 @@ export function AppShell({
         </header>
 
         <section className="controls" aria-label="Dashboard filters">
-          <label>
-            Start date
-            <input
-              aria-label="Start date"
-              onChange={(event) => onFilterChange({ startDate: event.target.value })}
-              type="date"
-              value={filters.startDate}
-            />
-          </label>
-          <label>
-            End date
-            <input
-              aria-label="End date"
-              onChange={(event) => onFilterChange({ endDate: event.target.value })}
-              type="date"
-              value={filters.endDate}
-            />
-          </label>
+          {hasDateFilter ? (
+            <>
+              <label>
+                Start date
+                <input
+                  aria-label="Start date"
+                  onChange={(event) => onFilterChange({ startDate: event.target.value })}
+                  type="date"
+                  value={filters.startDate}
+                />
+              </label>
+              <label>
+                End date
+                <input
+                  aria-label="End date"
+                  onChange={(event) => onFilterChange({ endDate: event.target.value })}
+                  type="date"
+                  value={filters.endDate}
+                />
+              </label>
+            </>
+          ) : null}
           <label>
             Rows per table
             <select
@@ -140,11 +155,7 @@ export function AppShell({
           <a className="button button--secondary" href={exportUrl}>
             Export daily CSV
           </a>
-          {dateRange ? (
-            <p className="range-note">
-              Data range {dateRange.start_date} to {dateRange.end_date}
-            </p>
-          ) : null}
+          {periodNote ? <p className="range-note">{periodNote}</p> : null}
         </section>
 
         <main>{children}</main>

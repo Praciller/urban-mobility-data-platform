@@ -1,10 +1,10 @@
 import type {
   AnomaliesResponse,
-  DashboardData,
   DailyMetricsResponse,
   DailyMetric,
   HealthResponse,
-  HourlyDemandResponse,
+  HourlyDemandMetric,
+  HourlyTotal,
   MetadataResponse,
   OverviewMetrics,
   PaginatedResponse,
@@ -71,105 +71,106 @@ export async function requestJson<ResponseT>(
   return (await response.json()) as ResponseT;
 }
 
-export async function fetchDashboardData(
+export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return requestJson<HealthResponse>("/health", {}, signal);
+}
+
+export function fetchMetadata(signal?: AbortSignal): Promise<MetadataResponse> {
+  return requestJson<MetadataResponse>("/metadata", {}, signal);
+}
+
+export function fetchDailyMetrics(
   filters: DashboardFilters,
   signal?: AbortSignal,
-): Promise<Omit<DashboardData, "zoneSummary">> {
-  const common = dateQuery(filters);
-  const limit = filters.limit;
+): Promise<DailyMetricsResponse> {
+  return requestPageOrEmpty<DailyMetricsResponse>(
+    "/metrics/daily",
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_date",
+      sort_order: "asc",
+    },
+    filters.limit,
+    signal,
+  );
+}
 
-  const [
-    health,
-    metadata,
-    qualityResult,
-    overview,
-    daily,
-    dailyTrend,
-    hourly,
-    revenue,
-    zones,
-    routes,
-    anomalies,
-  ] = await Promise.all([
-    requestJson<HealthResponse>("/health", {}, signal),
-    requestJson<MetadataResponse>("/metadata", {}, signal),
-    requestQualitySummary(signal),
-    requestOverviewOrEmpty(common, signal),
-    requestPageOrEmpty<DailyMetricsResponse>(
-      "/metrics/daily",
-      { limit, ...common, sort_by: "pickup_date", sort_order: "asc" },
-      limit,
-      signal,
-    ),
-    fetchDailyTrend(common, signal),
-    requestPageOrEmpty<HourlyDemandResponse>(
-      "/metrics/hourly-demand",
-      { limit: Math.max(24, limit), ...common, sort_by: "pickup_hour", sort_order: "asc" },
-      Math.max(24, limit),
-      signal,
-    ),
-    requestPageOrEmpty<RevenueMetricsResponse>(
-      "/metrics/revenue",
-      { limit, ...common, sort_by: "pickup_date", sort_order: "asc" },
-      limit,
-      signal,
-    ),
-    requestPageOrEmpty<ZonesResponse>(
-      "/zones",
-      { limit, sort_by: "pickup_trip_count", sort_order: "desc" },
-      limit,
-      signal,
-    ),
-    requestPageOrEmpty<RoutesResponse>(
-      "/routes/top",
-      { limit, sort_by: "trip_count", sort_order: "desc" },
-      limit,
-      signal,
-    ),
-    requestPageOrEmpty<AnomaliesResponse>(
-      "/anomalies",
-      { limit, ...common, sort_by: "pickup_datetime", sort_order: "desc" },
-      limit,
-      signal,
-    ),
-  ]);
+export function fetchRevenueMetrics(
+  filters: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<RevenueMetricsResponse> {
+  return requestPageOrEmpty<RevenueMetricsResponse>(
+    "/metrics/revenue",
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_date",
+      sort_order: "asc",
+    },
+    filters.limit,
+    signal,
+  );
+}
 
-  return {
-    health,
-    metadata,
-    quality: qualityResult.data,
-    qualityError: qualityResult.error,
-    overview,
-    daily,
-    dailyTrend,
-    hourly,
-    revenue,
-    zones,
-    routes,
-    anomalies,
-  };
+export function fetchZones(
+  { limit }: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<ZonesResponse> {
+  return requestPageOrEmpty<ZonesResponse>(
+    "/zones",
+    { limit, sort_by: "pickup_trip_count", sort_order: "desc" },
+    limit,
+    signal,
+  );
+}
+
+export function fetchTopRoutes(
+  { limit }: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<RoutesResponse> {
+  return requestPageOrEmpty<RoutesResponse>(
+    "/routes/top",
+    { limit, sort_by: "trip_count", sort_order: "desc" },
+    limit,
+    signal,
+  );
+}
+
+export function fetchAnomalies(
+  filters: DashboardFilters,
+  signal?: AbortSignal,
+): Promise<AnomaliesResponse> {
+  return requestPageOrEmpty<AnomaliesResponse>(
+    "/anomalies",
+    {
+      limit: filters.limit,
+      ...dateQuery(filters),
+      sort_by: "pickup_datetime",
+      sort_order: "desc",
+    },
+    filters.limit,
+    signal,
+  );
 }
 
 // Charts fetch the full selected date range independently of the visible table limit.
 // The API limits each page to 500 rows; stop explicitly rather than silently
 // truncating a chart if a request exceeds the supported display budget.
-export async function fetchDailyTrend(
+async function fetchAllRows<RowT>(
+  path: string,
   params: QueryParams,
+  maximumRows: number,
+  tooLargeMessage: string,
   signal?: AbortSignal,
-): Promise<DailyMetric[]> {
-  const rows: DailyMetric[] = [];
+): Promise<RowT[]> {
+  const rows: RowT[] = [];
   const pageSize = 500;
-  const maximumDays = 5000;
 
   for (let offset = 0; ; offset += pageSize) {
-    if (offset >= maximumDays) {
-      throw new ApiError(
-        "Date range too large for daily trends; narrow the filters",
-        "/metrics/daily",
-      );
-    }
-    const page = await requestPageOrEmpty<DailyMetricsResponse>(
-      "/metrics/daily",
+    if (offset >= maximumRows) throw new ApiError(tooLargeMessage, path);
+    const page = await requestPageOrEmpty<PaginatedResponse<RowT>>(
+      path,
       { ...params, limit: pageSize, offset, sort_by: "pickup_date", sort_order: "asc" },
       pageSize,
       signal,
@@ -179,24 +180,57 @@ export async function fetchDailyTrend(
   }
 }
 
-async function requestQualitySummary(
+export function fetchDailyTrend(params: QueryParams, signal?: AbortSignal): Promise<DailyMetric[]> {
+  return fetchAllRows<DailyMetric>(
+    "/metrics/daily",
+    params,
+    5000,
+    "Date range too large for daily trends; narrow the filters",
+    signal,
+  );
+}
+
+// The mart has one row per date and hour, so an hour-of-day chart must sum across dates.
+// Hours without trips have no mart row and are reported as zero.
+export async function fetchHourlyTotals(
+  params: QueryParams,
   signal?: AbortSignal,
-): Promise<{ data: QualitySummary | null; error: string | null }> {
+): Promise<HourlyTotal[]> {
+  const rows = await fetchAllRows<HourlyDemandMetric>(
+    "/metrics/hourly-demand",
+    params,
+    5000 * 24,
+    "Date range too large for hourly totals; narrow the filters",
+    signal,
+  );
+  if (rows.length === 0) return [];
+
+  const totals: HourlyTotal[] = Array.from({ length: 24 }, (_, hour) => ({
+    pickup_hour: hour,
+    trip_count: 0,
+    passenger_count: 0,
+    total_revenue: 0,
+  }));
+  for (const row of rows) {
+    const total = totals[row.pickup_hour];
+    total.trip_count += row.trip_count;
+    total.passenger_count += row.passenger_count;
+    total.total_revenue += row.total_revenue;
+  }
+  return totals;
+}
+
+/** Returns null before the first validation run, when the API has no summary yet. */
+export async function fetchQualitySummary(signal?: AbortSignal): Promise<QualitySummary | null> {
   try {
-    const data = await requestJson<QualitySummary>("/quality/summary", {}, signal);
-    return { data, error: null };
+    return await requestJson<QualitySummary>("/quality/summary", {}, signal);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return { data: null, error: null };
-    }
-    if (error instanceof ApiError && error.status === 503) {
-      return { data: null, error: error.message };
-    }
+    if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
 }
 
-async function requestOverviewOrEmpty(
+export async function fetchOverview(
   params: QueryParams,
   signal?: AbortSignal,
 ): Promise<OverviewMetrics> {
@@ -234,12 +268,9 @@ async function requestPageOrEmpty<ResponseT extends PaginatedResponse<unknown>>(
   }
 }
 
-export function fetchZoneSummary(
-  zoneId: number,
-  filters: DashboardFilters,
-  signal?: AbortSignal,
-): Promise<ZoneSummary> {
-  return requestJson<ZoneSummary>(`/zones/${zoneId}/summary`, dateQuery(filters), signal);
+/** Covers all dates, like the zone list it is shown with. */
+export function fetchZoneSummary(zoneId: number, signal?: AbortSignal): Promise<ZoneSummary> {
+  return requestJson<ZoneSummary>(`/zones/${zoneId}/summary`, {}, signal);
 }
 
 export function dailyMetricsCsvUrl(filters: DashboardFilters): string {

@@ -3,7 +3,6 @@ import { vi } from "vitest";
 import type {
   AnomaliesResponse,
   DailyMetricsResponse,
-  DashboardData,
   HealthResponse,
   HourlyDemandResponse,
   MetadataResponse,
@@ -214,14 +213,27 @@ const anomalies: AnomaliesResponse = {
   ],
 };
 
-export const dashboardFixture: DashboardData = {
+/** The payload each endpoint returns. */
+interface ApiFixture {
+  health: HealthResponse;
+  metadata: MetadataResponse;
+  quality: QualitySummary;
+  overview: OverviewMetrics;
+  daily: DailyMetricsResponse;
+  hourly: HourlyDemandResponse;
+  revenue: RevenueMetricsResponse;
+  zones: ZonesResponse;
+  zoneSummary: ZoneSummary;
+  routes: RoutesResponse;
+  anomalies: AnomaliesResponse;
+}
+
+export const dashboardFixture: ApiFixture = {
   health,
   metadata,
   quality,
-  qualityError: null,
   overview,
   daily,
-  dailyTrend: daily.items,
   hourly,
   revenue,
   zones,
@@ -230,7 +242,7 @@ export const dashboardFixture: DashboardData = {
   anomalies,
 };
 
-export function createFetchMock(data: DashboardData = dashboardFixture) {
+export function createFetchMock(data: ApiFixture = dashboardFixture) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     const body = routeResponse(url, data);
@@ -241,7 +253,7 @@ export function createFetchMock(data: DashboardData = dashboardFixture) {
   });
 }
 
-function routeResponse(url: string, data: DashboardData): unknown {
+function routeResponse(url: string, data: ApiFixture): unknown {
   if (url.includes("/health")) return data.health;
   if (url.includes("/metadata")) return data.metadata;
   if (url.includes("/quality/summary")) return data.quality;

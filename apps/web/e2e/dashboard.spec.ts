@@ -60,7 +60,9 @@ test.describe("sample-backed mobility dashboard", () => {
 
   test("applies date and row-limit filters through the visible controls", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+    await openNavigationIfCompact(page);
+    await page.getByRole("button", { name: "Zone Analytics", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Zone Analytics" })).toBeVisible();
 
     const limitRequest = page.waitForRequest((request) => {
       const url = new URL(request.url());
@@ -68,6 +70,10 @@ test.describe("sample-backed mobility dashboard", () => {
     });
     await page.getByLabel("Rows per table").selectOption("25");
     await limitRequest;
+
+    await openNavigationIfCompact(page);
+    await page.getByRole("button", { name: "Demand Trends", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Demand Trends" })).toBeVisible();
 
     const dateRequest = page.waitForRequest((request) => {
       const url = new URL(request.url());

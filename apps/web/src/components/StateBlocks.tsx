@@ -1,3 +1,7 @@
+import type { ReactNode } from "react";
+
+import type { Resource } from "../api/pages";
+
 interface EmptyStateProps {
   title: string;
   detail?: string;
@@ -52,4 +56,42 @@ export function EmptyState({ title, detail }: EmptyStateProps) {
       {detail ? <span>{detail}</span> : null}
     </div>
   );
+}
+
+/** Replaces one panel's content when its request fails; the rest of the page stays usable. */
+export function PanelError({
+  title,
+  message,
+  onRetry,
+}: {
+  title: string;
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="empty-state panel-error" role="alert">
+      <strong>{title}</strong>
+      <span>{message}</span>
+      <button className="button button--secondary" onClick={onRetry} type="button">
+        Retry
+      </button>
+    </div>
+  );
+}
+
+export function ResourceView<ValueT>({
+  resource,
+  errorTitle,
+  onRetry,
+  children,
+}: {
+  resource: Resource<ValueT>;
+  errorTitle: string;
+  onRetry: () => void;
+  children: (value: ValueT) => ReactNode;
+}) {
+  if (!resource.ok) {
+    return <PanelError message={resource.error} onRetry={onRetry} title={errorTitle} />;
+  }
+  return children(resource.value);
 }
